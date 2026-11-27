@@ -47,6 +47,28 @@ for (const reason of [
   });
 }
 
+test("Windows reports both failures when neither shell can run Git", async () => {
+  const probes: GitShell[] = [];
+  const failures = {
+    bash: "No bash shell found",
+    powershell: "No PowerShell executable found",
+  };
+  await assert.rejects(
+    selectGitShell("repo", {
+      platform: "win32",
+      probe: async (_cwd, candidate) => {
+        probes.push(candidate);
+        throw new Error(failures[candidate]);
+      },
+    }),
+    {
+      message:
+        /bash：No bash shell found\npowershell：No PowerShell executable found/,
+    },
+  );
+  assert.deepEqual(probes, ["bash", "powershell"]);
+});
+
 test("cancelling a shell probe aborts the selection", async () => {
   const controller = new AbortController();
   const probes: GitShell[] = [];

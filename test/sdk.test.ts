@@ -23,7 +23,7 @@ for (const mode of ["direct", "worker"] as const) {
     const shell = process.platform === "win32" ? "powershell" : "bash";
     if (shell === "powershell") {
       for (const [key, value] of Object.entries(
-        await windowsShellPaths(directory, true),
+        await windowsShellPaths(directory),
       )) {
         const previous = process.env[key];
         process.env[key] = value;

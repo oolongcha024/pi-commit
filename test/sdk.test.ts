@@ -8,9 +8,10 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { createCommitAgent, createModelRuntime } from "../src/agent.js";
 import { AgentClient } from "../src/agent-client.js";
+import { windowsShellPaths } from "./fixtures/windows-shell.js";
 
 for (const mode of ["direct", "worker"] as const) {
-  test(`real pi SDK (${mode}): bash, validation retry, two memory-only turns and isolated resources`, {
+  test(`real pi SDK (${mode}): staged diff, validation retry, two memory-only turns and isolated resources`, {
     timeout: 30000,
   }, async (t) => {
     const directory = await mkdtemp(join(tmpdir(), "pi-commit-sdk-"));
@@ -19,10 +20,24 @@ for (const mode of ["direct", "worker"] as const) {
     await mkdir(agentDir);
     await mkdir(cwd);
     t.after(() => rm(directory, { recursive: true, force: true }));
+    const shell = process.platform === "win32" ? "powershell" : "bash";
+    if (shell === "powershell") {
+      for (const [key, value] of Object.entries(
+        await windowsShellPaths(directory, true),
+      )) {
+        const previous = process.env[key];
+        process.env[key] = value;
+        t.after(() => {
+          if (previous === undefined) delete process.env[key];
+          else process.env[key] = previous;
+        });
+      }
+    }
     const git = promisify(execFile);
     await git("git", ["-C", cwd, "init", "-q"]);
-    await writeFile(join(cwd, "example.txt"), "example\n");
+    await writeFile(join(cwd, "example.txt"), "STAGED_EXAMPLE_TEXT\n");
     await git("git", ["-C", cwd, "add", "example.txt"]);
+    await writeFile(join(cwd, "example.txt"), "UNSTAGED_EXAMPLE_TEXT\n");
     await writeFile(join(cwd, "AGENTS.md"), "UNTRACKED_CONTEXT_MUST_NOT_LOAD");
     await writeFile(
       join(agentDir, "APPEND_SYSTEM.md"),
@@ -35,7 +50,7 @@ for (const mode of ["direct", "worker"] as const) {
     );
     const requests: Record<string, unknown>[] = [];
     const responses = [
-      { name: "bash", arguments: { command: "git diff --cached --stat" } },
+      { name: shell, arguments: { command: "git diff --cached" } },
       {
         name: "write_commit_message",
         arguments: { type: "wrong", description: "add example" },
@@ -138,7 +153,7 @@ for (const mode of ["direct", "worker"] as const) {
         ReturnType<typeof createCommitAgent>
       >["session"];
       assert.deepEqual(session.getActiveToolNames().sort(), [
-        "bash",
+        shell,
         "write_commit_message",
       ]);
       assert.doesNotMatch(
@@ -149,6 +164,17 @@ for (const mode of ["direct", "worker"] as const) {
     const first = await agent.run("Generate the message.");
     assert.deepEqual(first.draft, { type: "feat", description: "add example" });
     assert.deepEqual(first.errors, []);
+    const offered = requests[0]?.tools as { function: { name: string } }[];
+    assert.deepEqual(offered.map((tool) => tool.function.name).sort(), [
+      shell,
+      "write_commit_message",
+    ]);
+    assert.match(
+      JSON.stringify(requests[0]),
+      new RegExp(`- ${shell}: inspect Git snapshots`),
+    );
+    assert.match(JSON.stringify(requests[1]), /\+STAGED_EXAMPLE_TEXT/);
+    assert.doesNotMatch(JSON.stringify(requests[1]), /UNSTAGED_EXAMPLE_TEXT/);
     assert.match(JSON.stringify(requests[2]), /choose one of/);
     const second = await agent.run("改成中文");
     assert.deepEqual(second.draft, { type: "feat", description: "添加示例" });

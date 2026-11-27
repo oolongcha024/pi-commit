@@ -59,7 +59,7 @@ test("preview selects a single state and rejects unknown scenes or invalid width
     exec(
       process.execPath,
       ["--import", import.meta.resolve("tsx"), script, ...args],
-      { timeout: 10000 },
+      { env: { ...process.env, TERM: "xterm" }, timeout: 10000 },
     );
   const { stdout } = await run(
     "--scene",

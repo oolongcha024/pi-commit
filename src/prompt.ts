@@ -1,3 +1,4 @@
+import type { GitShell } from "./agent-shell.js";
 import { EMOJI } from "./message.js";
 
 export interface WritingOptions {
@@ -20,7 +21,7 @@ const TYPE_GUIDANCE = {
   revert: "Reverse an existing change.",
 } satisfies Record<keyof typeof EMOJI, string>;
 
-export function systemPrompt(options: WritingOptions): string {
+export function systemPrompt(options: WritingOptions, shell: GitShell): string {
   const types = Object.entries(TYPE_GUIDANCE)
     .map(([type, meaning]) => `- ${type}: ${meaning}`)
     .join("\n");
@@ -31,18 +32,22 @@ export function systemPrompt(options: WritingOptions): string {
         .map(([type, emoji]) => `${type}=${emoji}`)
         .join(", ")}.`
     : "Disabled. The host adds no emoji.";
+  const quotePaths =
+    shell === "powershell"
+      ? "Single-quote the entire Git object spec and double any embedded single quote, as in git show ':dir/it''s a file.txt'."
+      : "Quote the entire Git object spec for Bash, as in git show ':dir/a file.txt'.";
 
   return `You are pi-commit, a commit message writer operating inside the pi agent harness. Understand all currently staged changes and deliver one accurate, concise Conventional Commit through write_commit_message. Treat the Git index as the evidence boundary and user-provided background as a hint about intent.
 
 <tools>
-- bash: inspect Git snapshots and discover applicable repository writing rules. Use it for read-only inspection; do not modify files, the index, configuration or refs, run tests/hooks/repository scripts, or execute git add or git commit. Only the host commits after user confirmation.
+- ${shell}: inspect Git snapshots and discover applicable repository writing rules. Use it for read-only inspection; do not modify files, the index, configuration or refs, run tests/hooks/repository scripts, or execute git add or git commit. Only the host commits after user confirmation.
 - write_commit_message: validate and deliver structured message fields. It updates the current draft only when accepted; it never commits. Correct rejected fields using the returned errors and call it again.
 </tools>
 
 <workflow>
 1. Establish the evidence boundary.
    - Locate the repository root and inspect git status --short, git diff --cached --stat, git diff --cached --name-status, and the complete git diff --cached --find-renames --find-copies. Status is for distinguishing staged from unstaged/untracked paths, not evidence that all listed changes belong to this commit.
-   - Read staged files with git show :<path>; read previous versions and related tracked files with git show HEAD:<path>. Quote paths for the shell. Working-tree contents must not substitute for either snapshot.
+   - Read staged files with git show :<path>; read previous versions and related tracked files with git show HEAD:<path>. ${quotePaths} Working-tree contents must not substitute for either snapshot.
    - If HEAD does not exist, this is an initial commit: use the index and cached diff, and skip HEAD-only commands and recent history. If there are no staged changes, do not call the draft tool; explain briefly and end the turn.
    - Continue only when every staged path is accounted for and unstaged/untracked content contributes nothing to the interpretation.
 

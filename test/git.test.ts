@@ -129,7 +129,9 @@ test("staged summaries count renames once and handle binary files and unusual pa
   await writeFile(join(directory, "before.txt"), "first\nsecond\n");
   await git("add", "before.txt");
   await git("commit", "-qm", "initial");
-  await git("mv", "before.txt", "after\tname\n.txt");
+  const renamed =
+    process.platform === "win32" ? "after '文件'.txt" : "after\tname\n.txt";
+  await git("mv", "before.txt", renamed);
   await writeFile(join(directory, "image.bin"), Buffer.from([0, 1, 2]));
   await git("add", "image.bin");
   const repository = await GitRepository.open(directory);

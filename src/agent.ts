@@ -10,6 +10,7 @@ import {
   SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
+import { type GitShell, selectGitShell } from "./agent-shell.js";
 import { expandPath } from "./config.js";
 import { type CommitDraft, validateDraft } from "./message.js";
 import { systemPrompt, type WritingOptions } from "./prompt.js";
@@ -69,6 +70,7 @@ export function createResources(
   cwd: string,
   agentDir: string,
   options: WritingOptions,
+  shell: GitShell,
 ): DefaultResourceLoader {
   return new DefaultResourceLoader({
     cwd,
@@ -80,7 +82,7 @@ export function createResources(
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: true,
-    systemPrompt: systemPrompt(options),
+    systemPrompt: systemPrompt(options, shell),
     appendSystemPromptOverride: () => [],
   });
 }
@@ -137,7 +139,8 @@ export async function createCommitAgent(
   const directory = options.agentDir
     ? expandPath(options.agentDir)
     : getAgentDir();
-  const resources = createResources(options.cwd, directory, options);
+  const shell = await selectGitShell(options.cwd, { signal: options.signal });
+  const resources = createResources(options.cwd, directory, options, shell);
   await resources.reload();
   options.signal?.throwIfAborted();
   const { session } = await createAgentSession({
@@ -148,7 +151,7 @@ export async function createCommitAgent(
     resourceLoader: resources,
     sessionManager: SessionManager.inMemory(options.cwd),
     settingsManager: SettingsManager.inMemory(),
-    tools: ["bash", "write_commit_message"],
+    tools: [shell, "write_commit_message"],
     customTools: [tool],
   });
   if (options.signal?.aborted) {

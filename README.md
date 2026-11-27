@@ -94,7 +94,8 @@ pi 配置目录默认遵循 `PI_CODING_AGENT_DIR`，通常为 `~/.pi/agent`。�
 - 一条消息覆盖整个 index。没有 staged 变更时不调用模型。
 - 仅支持 Conventional Commits。模型从 index/HEAD 读取仓库规范；格式不兼容或本轮未交付有效草稿时，打印说明并退出。
 - 程序校验消息结构；语言、措辞、事实和兼容的仓库要求由模型判断。不主动执行 commitlint，仓库现有 Git hooks 正常运行。
-- 模型使用完整 bash；只读分析和禁止自行提交由 prompt 约定，不提供命令沙箱。
+- 在 Windows 上，pi-commit 先检查 Bash 能否在当前仓库执行 Git，失败后尝试 PowerShell。两者都失败时，pi-commit 报错并退出。Linux 和 macOS 直接使用 Bash。
+- 模型通过所选 shell 检查仓库。只读分析和禁止自行提交由 prompt 约定，shell 命令无沙箱隔离。
 - 不加载 pi extensions、MCP、其他 skills 或 prompt templates；暂不支持由 extension 动态注册的 provider。
 
 ## 开发与贡献

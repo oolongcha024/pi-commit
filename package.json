@@ -20,14 +20,12 @@
   "scripts": {
     "dev": "tsx src/cli.ts",
     "ui": "tsx scripts/ui-preview.ts",
-    "ui:watch": "tsx watch scripts/ui-preview.ts --all",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "tsx --test test/*.test.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "smoke": "tsx scripts/smoke.ts"
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.2.0",

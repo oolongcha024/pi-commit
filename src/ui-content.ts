@@ -7,7 +7,6 @@ export const notices = {
   noDraft: { text: "模型未交付有效草稿，已退出。" },
   requestFailed: { text: "模型请求失败。", tone: "error" },
   draftRetained: { text: "请求失败，上一版草稿已保留。", tone: "warning" },
-  committing: { text: "正在检查并提交，运行 Git hooks…", tone: "info" },
   committed: { text: "提交完成。", tone: "success" },
   commitFailed: {
     text: "Git 提交失败，草稿已保留。请检查上方 Git 错误后重试。",
